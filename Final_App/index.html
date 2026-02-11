@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Virtual Try-On</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: transparent;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .lds-ring {
+            display: inline-block;
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+
+        .lds-ring div {
+            box-sizing: border-box;
+            display: block;
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            margin: 8px;
+            border: 8px solid #a855f7;
+            border-radius: 50%;
+            animation: lds-ring 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+            border-color: #a855f7 transparent transparent transparent;
+        }
+
+        .lds-ring div:nth-child(1) {
+            animation-delay: -0.45s;
+        }
+
+        .lds-ring div:nth-child(2) {
+            animation-delay: -0.3s;
+        }
+
+        .lds-ring div:nth-child(3) {
+            animation-delay: -0.15s;
+        }
+
+        @keyframes lds-ring {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="flex items-center justify-center p-4 h-screen font-sans">
+
+    <div
+        class="glass rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col md:flex-row relative h-[90vh]">
+
+        <!-- Close Button -->
+        <button id="closeBtn"
+            class="absolute top-4 right-4 z-50 p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+
+        <!-- Left Panel: Inputs -->
+        <div class="flex-1 p-6 flex flex-col gap-4 border-r border-gray-100 overflow-y-auto">
+            <div>
+                <h2
+                    class="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                    Virtual Try-On</h2>
+                <p class="text-sm text-gray-500">See yourself in this item instantly.</p>
+            </div>
+
+            <!-- Garment Preview -->
+            <div>
+                <label class="text-xs font-bold text-gray-400 uppercase">Garment</label>
+                <div class="aspect-[3/4] rounded-lg overflow-hidden bg-gray-50 border border-gray-200 relative">
+                    <img id="garmentImg" src="" alt="Garment" class="w-full h-full object-contain p-2" />
+                    <div id="noGarmentMsg"
+                        class="absolute inset-0 flex items-center justify-center text-gray-400 hidden">No Item</div>
+                </div>
+            </div>
+
+            <!-- User Upload -->
+            <div class="flex-1 flex flex-col">
+                <label class="text-xs font-bold text-gray-400 uppercase mb-2">Your Photo</label>
+                <div
+                    class="flex-1 relative rounded-lg border-2 border-dashed border-gray-300 hover:border-purple-500 transition-colors bg-gray-50 cursor-pointer overflow-hidden group">
+                    <input type="file" id="userUpload" accept="image/*"
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                    <img id="userImg" src="" class="absolute inset-0 w-full h-full object-cover hidden" />
+
+                    <div id="uploadPlaceholder"
+                        class="absolute inset-0 flex flex-col items-center justify-center text-gray-400">
+                        <svg class="w-10 h-10 mb-2 text-purple-500" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                        <span class="text-xs font-semibold">Click to Upload</span>
+                    </div>
+                </div>
+            </div>
+
+            <button id="tryOnBtn" disabled
+                class="w-full py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                <span>Try On Now</span>
+            </button>
+        </div>
+
+        <!-- Right Panel: Result -->
+        <div class="flex-1 bg-gray-50 p-6 flex flex-col items-center justify-center relative">
+            <!-- Loading State -->
+            <div id="loading" class="hidden flex-col items-center gap-4 z-20">
+                <div class="lds-ring">
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+                <p class="text-sm font-medium text-gray-600 animate-pulse" id="statusText">Starting AI...</p>
+                <p class="text-xs text-center text-gray-400 max-w-[200px]">This runs on public servers.</p>
+            </div>
+
+            <!-- Result Image -->
+            <div id="resultContainer"
+                class="hidden w-full h-full flex-col items-center justify-center gap-4 animate-in fade-in duration-500">
+                <div
+                    class="relative w-full h-full rounded-lg overflow-hidden shadow-xl bg-white border border-gray-200">
+                    <img id="resultImg" src="" class="w-full h-full object-contain" />
+                </div>
+                <a id="downloadBtn" href="#" download="tryon-result.png"
+                    class="px-6 py-2 bg-white border border-gray-300 rounded-full text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
+                    Download
+                </a>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="text-center text-gray-300">
+                <svg class="w-20 h-20 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z">
+                    </path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p>Result will appear here</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script type="module">
+        import { client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+        // CONFIG
+        const GRADIO_SPACE = "yisol/IDM-VTON"; 
+
+       // State
+        let garmentUrl = null;
+        let userFile = null;
+
+        // Elements
+        const els = {
+            garmentImg: document.getElementById('garmentImg'),
+            userUpload: document.getElementById('userUpload'),
+            userImg: document.getElementById('userImg'),
+            uploadPlaceholder: document.getElementById('uploadPlaceholder'),
+            tryOnBtn: document.getElementById('tryOnBtn'),
+            loading: document.getElementById('loading'),
+            emptyState: document.getElementById('emptyState'),
+            resultContainer: document.getElementById('resultContainer'),
+            resultImg: document.getElementById('resultImg'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            statusText: document.getElementById('statusText'),
+            closeBtn: document.getElementById('closeBtn')
+        };
+
+        // Initialize
+        function init() {
+            // Get garment from URL
+            const params = new URLSearchParams(window.location.search);
+            garmentUrl = params.get('garment'); // URL to garment image
+             if (garmentUrl) {
+                els.garmentImg.src = garmentUrl;
+            } else {
+                document.getElementById('noGarmentMsg').classList.remove('hidden');
+            }
+
+            // Listeners
+            els.userUpload.addEventListener('change', handleUpload);
+            els.tryOnBtn.addEventListener('click', handleTryOn);
+            els.closeBtn.addEventListener('click', () => {
+                window.parent.postMessage({ type: 'CLOSE_TRYON' }, '*');
+            });
+        }
+
+        function handleUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            userFile = file;
+
+            // Preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                els.userImg.src = e.target.result;
+                els.userImg.classList.remove('hidden');
+                els.uploadPlaceholder.classList.add('hidden');
+                checkReady();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function checkReady() {
+            if (userFile && garmentUrl) {
+                els.tryOnBtn.disabled = false;
+            }
+        }
+
+        async function handleTryOn() {
+            setLoading(true);
+            try {
+                // Fetch the garment image as a blob
+                els.statusText.innerText = "Downloading garment...";
+                const garmentBlob = await fetch(garmentUrl).then(r => r.blob());
+
+                els.statusText.innerText = "Connecting to AI...";
+                 // Initialize Gradio Client multiple times to ensure connection
+                let app;
+                try {
+                    app = await client(GRADIO_SPACE);
+                } catch(e) {
+                    console.error("Connection failed, retrying...", e);
+                    // Minimal retry logic
+                     await new Promise(r => setTimeout(r, 1000));
+                    app = await client(GRADIO_SPACE);
+                }
+
+                els.statusText.innerText = "Processing (this takes time)...";
+
+                try {
+                    const result = await app.predict("/tryon", [    
+                        {"background": userFile, "layers": [], "composite": null}, // Dictionary
+                        garmentBlob, // Garment
+                        "clothing", // Description
+                        true, // is_checked (use auto-generated mask)
+        false, // is_checked_crop
+        30, // steps
+                        42 // seed
+                    ]);
+                
+                    if  (result && result.data && result.data[0]) {
+                         showResult(result.data[0].url);
+                    } else {
+                        throw new Error("No output received from model");
+                    }
+                } catch (apiError) {
+                    console.error("Implementation details might have changed:", apiError);
+                    alert("The purrently busy or unreachable. Please try again later.");
+                    setLoading(false);
+                }
+
+            } catch (err) {
+                console.error(err);
+                alert("Error: " + err.message);
+                setLoading(false);
+            }
+        }
+
+        function setLoading(bool) {
+            if (bool) {
+                els.loading.classList.remove('hidden');
+                els.resultContainer.classList.add('hidden');
+                els.emptyState.classList.add('hidden');
+                els.tryOnBtn.disabled = true;
+            } else {
+                els.loading.classList.add('hidden');
+                els.tryOnBtn.disabled = false;
+            }
+        }
+
+        function showResult(url) {
+            els.resultImg.src = url;
+            els.downloadBtn.href = url;
+            els.loading.classList.add('hidden');
+            els.resultContainer.classList.remove('hidden');
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
